@@ -1,0 +1,208 @@
+#!/bin/bash
+# HD2 Launcher: guides setup of FX Steam Launcher for Helldivers 2, then starts it.
+# Kept compatible with the bash 3.2 that ships with macOS.
+set -u
+
+FX_APP="${FX_APP:-/Applications/FX Steam Launcher.app}"
+FX_DISK="${FX_DISK:-$HOME/Library/Application Support/es.fxgam.steamac/steamos.img}"
+FX_PAGE="https://github.com/fxgl/steamac/releases/tag/v1.11.1"
+FIX_SRC="$(cd "$(dirname "$0")/../Resources/fix" && pwd)"   # embedded, reviewed GitHub code
+DATA="$HOME/Library/HD2Launcher"                       # no spaces, on purpose
+FIX="$DATA/fix"
+REPORT="$DATA/report.command"
+TITLE="HD2 Launcher"
+
+mkdir -p "$DATA"
+cp "$(dirname "$0")/../Resources/report.command" "$REPORT" && chmod +x "$REPORT"
+exec 2>>"$DATA/launcher.log"
+
+# ask "text" "Button1" ["Button2" ["Button3"]] -> prints the chosen button; last one is default
+ask() {
+  osascript - "$TITLE" "$@" <<'APPLESCRIPT' || echo Quit
+on run argv
+  activate
+  set t to item 1 of argv
+  set m to item 2 of argv
+  set b to items 3 thru -1 of argv
+  return button returned of (display dialog m with title t buttons b default button (count of b))
+end run
+APPLESCRIPT
+}
+
+fx_running() { pgrep -x steamac-vm >/dev/null; }
+fix_ready() { xcode-select -p >/dev/null 2>&1 && cmp -s "$FIX_SRC/CHANGES-HD2-LAUNCHER.md" "$FIX/CHANGES-HD2-LAUNCHER.md"; }
+busy() { [ -f "$DATA/busy" ] && kill -0 "$(cat "$DATA/busy")" 2>/dev/null; }
+
+# MacBookPro18,2 = 16-inch M1 Max, the only M1 model with High Power Mode.
+# Reports anything in macOS that is holding the processor or graphics back.
+power_ok() {
+  local tips="" mode choice
+  mode=$(pmset -g | awk '$1=="powermode"||$1=="lowpowermode"{print $2; exit}')
+  pmset -g batt | grep -q "Battery Power" && tips="
+- The Mac is on battery. Connect the power adapter."
+  if [ "$mode" = 1 ]; then tips="$tips
+- Low Power Mode is on. Turn it off."
+  elif [ "$mode" != 2 ] && [ "$(sysctl -n hw.model)" = MacBookPro18,2 ]; then tips="$tips
+- High Power Mode is off. Select it under Energy Mode, On power adapter."
+  fi
+  [ -z "$tips" ] && return 0
+  choice=$(ask "For full performance:
+$tips" "Open Battery Settings" "Play Anyway")
+  [ "$choice" = "Play Anyway" ] && return 0
+  [ "$choice" = "Open Battery Settings" ] && open "x-apple.systempreferences:com.apple.Battery-Settings.extension"
+  return 1
+}
+
+check_mac() {   # tailored to: MacBook Pro, M1 Max, 32 GB, 1 TB
+  local version major minor free
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] ||
+    { ask "This app requires an Apple silicon Mac." "Quit" >/dev/null; exit 1; }
+  version=$(sw_vers -productVersion)
+  major=${version%%.*}; minor=$(printf '%s' "$version" | cut -s -d. -f2); minor=${minor:-0}
+  if [ "$major" -lt 15 ] || { [ "$major" -eq 15 ] && [ "$minor" -lt 5 ]; }; then
+    ask "macOS 15.5 or later is required; this Mac has $version. Please update macOS, then open this app again." "Quit" >/dev/null
+    exit 1
+  fi
+  if [ ! -f "$FX_DISK" ]; then
+    free=$(df -g "$HOME" | awk 'NR==2{print $4}')
+    if [ "$free" -lt 150 ]; then
+      [ "$(ask "Only $free GB of storage is free. About 150 GB is advisable for SteamOS, the tools and the game." "Quit" "Continue")" = Continue ] || exit 0
+    fi
+  fi
+}
+
+# Runs a step in a visible Terminal window. $1 = file name, $2 = shell body.
+in_terminal() {
+  printf '#!/bin/bash\necho $$ > "%s/busy"; trap "rm -f \\"%s/busy\\"" EXIT\n%s\nprintf "\\nYou may close this window and return to HD2 Launcher.\\n"\n' "$DATA" "$DATA" "$2" > "$DATA/$1.command"
+  chmod +x "$DATA/$1.command"
+  open -a Terminal "$DATA/$1.command"
+}
+
+get_fix() {
+  if ! xcode-select -p >/dev/null 2>&1; then
+    xcode-select --install
+    ask "macOS is asking to install Apple's Command Line Tools. Complete that installation, then continue." "Quit" "Continue"
+    return
+  fi
+  mkdir -p "$FIX" && cp -R "$FIX_SRC/." "$FIX/" ||
+    ask "The compatibility files could not be copied to $FIX." "Quit" "Try Again"
+}
+
+need_fx_open() {
+  fx_running && return 0
+  open "$FX_APP"
+  ask "FX is starting. Wait until Steam is visible inside it, then continue." "Cancel Step" "Continue"
+}
+
+install_fix() {   # $1 = FEX build: confirmed or newer
+  [ "$(need_fx_open)" = "Cancel Step" ] && return
+  rm -f "$DATA/installed-2"
+  in_terminal install "set -o pipefail
+cd '$FIX' && ./install.command --jobs 8 --build ${1:-confirmed} 2>&1 | tee '$DATA/install.log' && echo ${1:-confirmed} > '$DATA/build' && touch '$DATA/installed-2' || '$REPORT'"
+  ask "The fix is being built in the Terminal window. This may take a while. The game and Steam inside FX close and Steam reopens by itself; leave FX open.
+
+Continue once Terminal shows SUCCESS. If it fails, a fault report is copied to the clipboard automatically." "Quit" "Continue"
+}
+
+# $1 = dxmt or vulkan. DXMT must be allowed by the user, in FX, where its security warning is shown.
+set_graphics() {
+  if [ "$1" = dxmt ] && [ "$(defaults read es.fxgam.steamac wmtr 2>/dev/null)" != 1 ]; then
+    [ "$(ask "DXMT draws the game directly with the Mac's Metal graphics.
+
+FX's security warning: while it is allowed, programs in SteamOS can run code on this Mac with your user's rights. Use FX only for software you trust.
+
+To allow it: in FX, open Settings > Advanced, turn on Allow DXMT, then select Restart VM. Continue once Steam is visible again." "Cancel Step" "Continue")" = Continue ] || return
+  fi
+  [ "$(need_fx_open)" = "Cancel Step" ] && return
+  in_terminal graphics "set -o pipefail
+cd '$FIX' && ./install.command profile --renderer $1 2>&1 | tee '$DATA/install.log' || '$REPORT'"
+  ask "The graphics path is being changed in Terminal. The game and Steam inside FX close and Steam reopens by itself.
+
+Continue once Terminal shows SUCCESS." "Quit" "Continue"
+}
+
+# Kept as its own function: simpler to parse for the older bash on macOS.
+more_menu() {
+  osascript <<'APPLESCRIPT'
+activate
+set c to choose from list {"Report a Problem (copies fault codes)", "Faster graphics (DXMT)", "Standard graphics (DirectX 12)", "Faster translation (newer FEX)", "Earlier translation (first FEX)", "Repair after a Steam update", "Undo the fix"} with title "HD2 Launcher" with prompt "Leave FX open when reporting a problem."
+if c is false then return "Back"
+return item 1 of c
+APPLESCRIPT
+}
+
+more() {
+  local choice
+  choice=$(more_menu)
+  case "$choice" in
+    Report*) open -a Terminal "$REPORT" ;;
+    "Faster graphics"*) set_graphics dxmt ;;
+    Standard*) set_graphics vulkan ;;
+    "Faster translation"*) install_fix newer ;;
+    Earlier*) install_fix confirmed ;;
+    Repair*) install_fix "$(cat "$DATA/build" 2>/dev/null || echo confirmed)" ;;
+    Undo*)
+      [ "$(need_fx_open)" = "Cancel Step" ] && return
+      in_terminal undo "cd '$FIX' && ./install.command restore && rm -f '$DATA/installed-2' || '$REPORT'"
+      ask "The original files are being restored in Terminal. Continue once it has finished." "Quit" "Continue" ;;
+  esac
+}
+
+check_mac
+while :; do
+  answer=""
+  if busy; then
+    answer=$(ask "A step is still running in the Terminal window. Please wait for it to finish." "Quit" "Check Again")
+  elif [ ! -d "$FX_APP" ]; then
+    answer=$(ask "Step 1 of 5: Install FX Steam Launcher
+
+Download the DMG for version 1.11.1 and drag the app into Applications." "Quit" "Check Again" "Open Download Page")
+    [ "$answer" = "Open Download Page" ] && open "$FX_PAGE"
+  elif [ ! -f "$FX_DISK" ]; then
+    answer=$(ask "Step 2 of 5: Create the SteamOS disk
+
+Open FX, choose Create New Disk and give the games partition 128 GB if offered, then sign in to Steam yourself inside FX." "Quit" "Check Again" "Open FX")
+    [ "$answer" = "Open FX" ] && open "$FX_APP"
+  elif ! fix_ready; then
+    answer=$(ask "Step 3 of 5: Prepare the Helldivers 2 compatibility files" "Quit" "Prepare")
+    [ "$answer" = Prepare ] && answer=$(get_fix)
+  elif [ ! -f "$DATA/configured-16g" ]; then
+    answer=$(ask "Step 4 of 5: Configure FX
+
+Quit FX completely, then select Configure. Your current FX settings are backed up first." "Quit" "Configure")
+    if [ "$answer" = Configure ]; then
+      if output=$("$FIX/configure-fx.command" 2>&1); then touch "$DATA/configured-16g"
+      else answer=$(ask "Configuration did not complete:
+
+$output" "Quit" "Try Again"); fi
+    fi
+  elif [ ! -f "$DATA/installed-2" ]; then
+    answer=$(ask "Step 5 of 5: Install the game and the fix
+
+In Steam inside FX, install:
+  - Helldivers 2
+  - Proton Experimental (NOT the ARM64 version)
+  - FEX-Emu
+  - Proton EasyAntiCheat Runtime
+
+Then open Helldivers 2 > Properties > Compatibility and select Proton Experimental. Leave Launch Options empty.
+
+Select Install Fix once all four downloads are complete." "Quit" "Open FX" "Install Fix")
+    case "$answer" in
+      "Open FX") open "$FX_APP" ;;
+      "Install Fix") answer=$(install_fix) ;;
+    esac
+  else
+    answer=$(ask "Setup is complete.
+
+Play opens FX; then start Helldivers 2 from Steam.
+
+Graphics: Medium, Native render scale, Anti-aliasing Off, Motion Blur 0.
+Mouse: Control+Command+G captures it; Control+Option releases it." "Quit" "More..." "Play")
+    case "$answer" in
+      Play) if power_ok; then open "$FX_APP"; exit 0; fi ;;
+      "More...") answer=$(more) ;;
+    esac
+  fi
+  [ "$answer" = Quit ] && exit 0
+done
