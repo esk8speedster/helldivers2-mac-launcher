@@ -1,7 +1,13 @@
-The patch changes, and build-nptunix.sh builds, Neptune from https://github.com/osy/virtio-win-mesa
-(commit 68b837cda82b83e4778f60dc40b471b0545ea9c3), whose files say: Copyright 2026 Turing Software LLC, SPDX MIT.
+nptunix.so: built from https://github.com/osy/virtio-win-mesa (UTM's Neptune) 68b837cda82b83e4778f60dc40b471b0545ea9c3 with FX 1.11.1's
+guest/neptune/patches (https://github.com/fxgl/steamac), by build-nptunix.sh. d3d11.dll, dxgi.dll and d3d12.dll: the same source plus
+hd2-launcher.patch, built with llvm-mingw 20260908 and the options in FX's guest/neptune/build.sh. nptunix.so sha256 deb83500ac2517afccaacfd4138c33237a828750a93f41a0e2c008d1e67820d2
+
+Copyright 2026 Turing Software LLC
 
 MIT License
+
+Copyright (c) <year> <copyright holders>
+(the copyright holders of each MIT-licensed part are listed in NOTICE)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 associated documentation files (the "Software"), to deal in the Software without restriction,

@@ -109,7 +109,8 @@ def migrate_accounts(steam, state):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("install", "restore", "status"), nargs="?", default="install")
-    parser.add_argument("--renderer", choices=("dxmt", "vulkan"), default="dxmt")
+    parser.add_argument("--renderer", choices=("dxmt", "gptk", "vulkan"), default="dxmt")
+    parser.add_argument("--smooth", choices=("on", "off"), help="full-size FEX lookup table (default: keep current)")
     args = parser.parse_args()
     steam = Path(os.environ.get("STEAM_ROOT", str(Path.home() / ".local/share/Steam")))
     tool = Path(os.environ.get("FEX_TOOL_DIR", str(steam / "steamapps/common/FEX-Emu")))
@@ -117,6 +118,7 @@ def main():
     launcher = tool / "fex-compat-tool"
     original = tool / ".hd2-fx-original-launcher"
     renderer = tool / ".hd2-fx-renderer"
+    smooth = tool / ".hd2-fx-smooth"
     wrapper = Path(__file__).with_name("hd2-launcher.sh").read_bytes()
     metadata = state / "profile.json"
     current = launcher.read_bytes()
@@ -124,6 +126,7 @@ def main():
         print("HD2 FX local profile:", "enabled" if MARKER in current else "absent")
         if renderer.exists():
             print("Local renderer:", renderer.read_text().strip())
+        print("Fight smoothing:", "on" if smooth.exists() else "off")
         return
     require_idle()
     if subprocess.run(["pgrep", "-x", "steam"], capture_output=True).returncode == 0:
@@ -142,6 +145,7 @@ def main():
         atomic_write(launcher, original.read_bytes(), original.stat().st_mode & 0o777)
         original.unlink()
         renderer.unlink(missing_ok=True)
+        smooth.unlink(missing_ok=True)
         metadata.unlink()
         print("Original FEX launcher restored. Steam launch options remain empty.")
         return
@@ -153,9 +157,14 @@ def main():
     }
     atomic_write(metadata, (json.dumps(saved, indent=2) + "\n").encode(), 0o600)
     atomic_write(renderer, (args.renderer + "\n").encode(), 0o644)
+    if args.smooth == "on":
+        atomic_write(smooth, b"on\n", 0o644)
+    elif args.smooth == "off":
+        smooth.unlink(missing_ok=True)
     atomic_write(launcher, wrapper, 0o755)
     changed = migrate_accounts(steam, state)
     print(f"HD2 FX local profile installed. Removed {changed} old FX launch-option entries.")
+    print("Fight smoothing:", "on" if smooth.exists() else "off")
     print("Steam launch options can stay empty, including after switching accounts.")
 
 

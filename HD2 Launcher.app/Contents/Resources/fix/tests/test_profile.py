@@ -54,7 +54,7 @@ class ProfileTests(unittest.TestCase):
         self.tool.mkdir(parents=True)
         self.launcher = self.tool / 'fex-compat-tool'
         self.original = ('#!' + sys.executable + '\nimport json,os,sys\n'
-                         'keys=["FEX_NEEDSSECCOMP","FEX_DISKCACHE","PROTON_EAC_RUNTIME","WINEDEBUG"]\n'
+                         'keys=["FEX_NEEDSSECCOMP","FEX_DISKCACHE","PROTON_EAC_RUNTIME","WINEDEBUG","FEX_DYNAMICL1CACHE","FEX_PROFILESTATS"]\n'
                          'print(json.dumps({"args":sys.argv[1:],"env":{k:os.environ.get(k) for k in keys}}))\n')
         self.launcher.write_text(self.original)
         self.launcher.chmod(0o755)
@@ -67,8 +67,8 @@ class ProfileTests(unittest.TestCase):
         for key in ('SteamAppId', 'SteamGameId', 'FEX_NEEDSSECCOMP', 'FEX_DISKCACHE', 'PROTON_EAC_RUNTIME', 'WINEDEBUG'):
             self.env.pop(key, None)
 
-    def profile(self, action='install', renderer='dxmt'):
-        result = subprocess.run([sys.executable, str(ROOT / 'guest/hd2_profile.py'), action, '--renderer', renderer],
+    def profile(self, action='install', renderer='dxmt', *extra):
+        result = subprocess.run([sys.executable, str(ROOT / 'guest/hd2_profile.py'), action, '--renderer', renderer, *extra],
                                 env=self.env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -89,6 +89,26 @@ class ProfileTests(unittest.TestCase):
         self.assertIn('Proton EasyAntiCheat Runtime', result['env']['PROTON_EAC_RUNTIME'])
         self.assertEqual(result['args'][-1], '--use-d3d11')
         self.assertIn('/path with spaces/proton', result['args'])
+
+    def test_gptk_uses_directx_11(self):
+        self.profile(renderer='gptk')
+        self.assertIn('--use-d3d11', self.launch('553850')['args'])
+
+    def test_smoothing_is_optional_kept_and_reversible(self):
+        self.profile()
+        env = self.launch('553850')['env']
+        self.assertIsNone(env['FEX_DYNAMICL1CACHE'])
+        self.assertEqual(env['FEX_PROFILESTATS'], '1')
+        self.profile('install', 'dxmt', '--smooth', 'on')
+        self.assertEqual(self.launch('553850')['env']['FEX_DYNAMICL1CACHE'], '0')
+        self.assertIsNone(self.launch('440')['env']['FEX_DYNAMICL1CACHE'])
+        self.profile()
+        self.assertEqual(self.launch('553850')['env']['FEX_DYNAMICL1CACHE'], '0')
+        self.profile('install', 'dxmt', '--smooth', 'off')
+        self.assertIsNone(self.launch('553850')['env']['FEX_DYNAMICL1CACHE'])
+        self.profile('install', 'dxmt', '--smooth', 'on')
+        self.profile('restore')
+        self.assertFalse((self.tool / '.hd2-fx-smooth').exists())
 
     def test_other_games_pass_through_unchanged(self):
         self.profile()

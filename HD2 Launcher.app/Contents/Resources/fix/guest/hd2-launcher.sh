@@ -3,7 +3,9 @@
 set -eu
 TOOL=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 if [ "${SteamAppId:-}" = 553850 ] || [ "${SteamGameId:-}" = 553850 ]; then
-  export FEX_NEEDSSECCOMP=1 FEX_DISKCACHE=0
+  export FEX_NEEDSSECCOMP=1 FEX_DISKCACHE=0 FEX_PROFILESTATS=1
+  # Optional: full-size translation lookup table per thread instead of one that shrinks and regrows (8 MiB at most).
+  if [ -f "$TOOL/.hd2-fx-smooth" ]; then export FEX_DYNAMICL1CACHE=0; fi
   export PROTON_LOG=0 WINEDEBUG=-all PROTON_USE_XALIA=0
   export PROTON_EAC_RUNTIME="${TOOL%/*}/Proton EasyAntiCheat Runtime"
   case ${1:-} in
@@ -14,7 +16,7 @@ if [ "${SteamAppId:-}" = 553850 ] || [ "${SteamGameId:-}" = 553850 ]; then
       for arg in "$@"; do
         case $arg in *start_protected_game.exe|*helldivers2.exe) game=1 ;; esac
       done
-      if [ "$renderer" = dxmt ] && [ "$game" = 1 ]; then
+      if [ "$renderer" != vulkan ] && [ "$game" = 1 ]; then
         dx11=0
         for arg in "$@"; do [ "$arg" != --use-d3d11 ] || dx11=1; done
         [ "$dx11" = 1 ] || set -- "$@" --use-d3d11

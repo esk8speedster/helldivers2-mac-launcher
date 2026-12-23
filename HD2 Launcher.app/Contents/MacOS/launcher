@@ -104,7 +104,7 @@ cd '$FIX' && ./install.command --jobs 8 --build ${1:-confirmed} 2>&1 | tee '$DAT
 Continue once Terminal shows SUCCESS. If it fails, a fault report is copied to the clipboard automatically." "Quit" "Continue"
 }
 
-# $1 = dxmt or vulkan. DXMT must be allowed by the user, in FX, where its security warning is shown.
+# $1 = dxmt, gptk or vulkan. DXMT and GPTK must be allowed by the user, in FX, where its security warning is shown.
 set_graphics() {
   if [ "$1" = dxmt ] && [ "$(defaults read es.fxgam.steamac wmtr 2>/dev/null)" != 1 ]; then
     [ "$(ask "DXMT draws the game directly with the Mac's Metal graphics.
@@ -112,6 +112,18 @@ set_graphics() {
 FX's security warning: while it is allowed, programs in SteamOS can run code on this Mac with your user's rights. Use FX only for software you trust.
 
 To allow it: in FX, open Settings > Advanced, turn on Allow DXMT, then select Restart VM. Continue once Steam is visible again." "Cancel Step" "Continue")" = Continue ] || return
+  fi
+  if [ "$1" = gptk ]; then
+    [ "$(ask "GPTK draws the game with Apple's own Game Porting Toolkit. This is an experiment: it may be slower, crash or not start.
+
+It is untested with Easy Anti-Cheat, so there may be a risk to your account. Faster graphics (DXMT) switches back.
+
+FX's security warning: while GPTK is allowed, programs in SteamOS can send graphics commands to a process on this Mac that runs as your user.
+
+Before you continue:
+1. Install Rosetta and get D3DMetal.framework from Apple's Game Porting Toolkit.
+2. In FX, open Settings > Advanced, turn on Allow GPTK and choose that framework. No red message should be shown.
+3. Select Restart VM and wait for Steam." "Cancel Step" "Continue")" = Continue ] || return
   fi
   [ "$(need_fx_open)" = "Cancel Step" ] && return
   in_terminal graphics "set -o pipefail
@@ -121,11 +133,26 @@ cd '$FIX' && ./install.command profile --renderer $1 2>&1 | tee '$DATA/install.l
 Continue once Terminal shows SUCCESS." "Quit" "Continue"
 }
 
+# Experimental: one FEX option, for Helldivers 2 only. $1 = on or off.
+set_smooth() {
+  if [ "$1" = on ]; then
+    [ "$(ask "This experiment changes one speed option of the translator, for Helldivers 2 only. It may or may not help in fights.
+
+It is untested with Easy Anti-Cheat, so there may be a risk to your account. Fight smoothing OFF undoes it." "Cancel Step" "Continue")" = Continue ] || return
+  fi
+  [ "$(need_fx_open)" = "Cancel Step" ] && return
+  in_terminal smooth "set -o pipefail
+cd '$FIX' && ./install.command profile --smooth $1 2>&1 | tee '$DATA/install.log' || '$REPORT'"
+  ask "The option is being changed in Terminal. The game and Steam inside FX close and Steam reopens by itself.
+
+Continue once Terminal shows SUCCESS." "Quit" "Continue"
+}
+
 # Kept as its own function: simpler to parse for the older bash on macOS.
 more_menu() {
   osascript <<'APPLESCRIPT'
 activate
-set c to choose from list {"Report a Problem (copies fault codes)", "Faster graphics (DXMT)", "Standard graphics (DirectX 12)", "Faster translation (newer FEX)", "Earlier translation (first FEX)", "Repair after a Steam update", "Undo the fix"} with title "HD2 Launcher" with prompt "Leave FX open when reporting a problem."
+set c to choose from list {"Report a Problem (copies fault codes)", "Faster graphics (DXMT)", "GPTK graphics (experimental)", "Standard graphics (DirectX 12)", "Faster translation (newer FEX)", "Earlier translation (first FEX)", "Record a mission (finds slowdowns)", "Fight smoothing ON (experimental)", "Fight smoothing OFF", "Repair after a Steam update", "Undo the fix"} with title "HD2 Launcher" with prompt "Leave FX open when reporting a problem."
 if c is false then return "Back"
 return item 1 of c
 APPLESCRIPT
@@ -137,9 +164,15 @@ more() {
   case "$choice" in
     Report*) open -a Terminal "$REPORT" ;;
     "Faster graphics"*) set_graphics dxmt ;;
+    GPTK*) set_graphics gptk ;;
     Standard*) set_graphics vulkan ;;
     "Faster translation"*) install_fix newer ;;
     Earlier*) install_fix confirmed ;;
+    Record*)
+      [ "$(need_fx_open)" = "Cancel Step" ] && return
+      in_terminal record "cd '$FIX' && .venv/bin/python scripts/record.py" ;;
+    "Fight smoothing ON"*) set_smooth on ;;
+    "Fight smoothing OFF"*) set_smooth off ;;
     Repair*) install_fix "$(cat "$DATA/build" 2>/dev/null || echo confirmed)" ;;
     Undo*)
       [ "$(need_fx_open)" = "Cancel Step" ] && return

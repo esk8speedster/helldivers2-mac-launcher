@@ -59,7 +59,7 @@ memory and "can potentially introduce more stutters". Setting the variable to `0
 - Both easy missions with it on had far fewer stutters than the one with it off.
 - That is only three missions, and they were not identical. We think it helps, but have not proven it.
 - It is untested with Easy Anti-Cheat beyond our own play. We saw no kick or ban that we could link to it.
-- The published HD2 Launcher 1.4.1 does not include this option.
+- In HD2 Launcher it is **More... > Fight smoothing ON (experimental)**. It is off at first.
 
 ## GPTK (Apple's D3DMetal)
 
@@ -67,10 +67,12 @@ FX 1.11 has an experimental GPTK option. Direct3D calls leave the VM through a c
 D3DMetal, in an Intel program running under Rosetta. FX supports it with Proton 11.0 (ARM64) only, which is reported to fail with this game's
 anti-cheat. We made it work with **Proton Experimental (x86-64)**, which the anti-cheat fix needs.
 
+HD2 Launcher does the steps below with **More... > GPTK graphics (experimental)**. It uses the version with shorter waits.
+
 ### What it took
 
 1. **Build the missing part.** FX ships Neptune's Linux half, `nptunix.so`, for ARM64 only.
-   [`research/gptk/build-nptunix.sh`](research/gptk/build-nptunix.sh) builds it for x86-64.
+   [`build-nptunix.sh`](<HD2 Launcher.app/Contents/Resources/fix/guest/nptunix/build-nptunix.sh>) builds it for x86-64.
 2. **Make a separate Steam compatibility tool** of links to Proton Experimental, replacing only:
    - `files/lib/wine/dxvk/x86_64-windows/`: `d3d11.dll` and `dxgi.dll` from FX's `neptune-payload`
    - `files/lib/wine/vkd3d-proton/x86_64-windows/`: `d3d12.dll`
@@ -104,7 +106,7 @@ The game started, Easy Anti-Cheat loaded and the ship was playable. We did **not
 - The game showed the graphics device as "AMD Compatibility Mode". That is normal for D3DMetal.
 - Nothing was at its limit: the busiest thread of FX's program on the Mac was at about 46%. Both sides were mostly waiting for each other.
 - **Shorter waits did not clearly help.** Neptune never sleeps for less than 1 ms while waiting for a reply.
-  [`research/gptk/shorter-waits-and-log.patch`](research/gptk/shorter-waits-and-log.patch) allows waits from 0.16 ms, and writes Neptune's timing
+  [`hd2-launcher.patch`](<HD2 Launcher.app/Contents/Resources/fix/guest/nptunix/hd2-launcher.patch>) allows waits from 0.16 ms, and writes Neptune's timing
   report to the file named in `NPT_LOG_FILE`. Graphics chip and processor use stayed about the same. We did not record the fps for that run.
 - **What it waited for:** mostly `IDXGIAdapter3::QueryVideoMemoryInfo`, about 8 ms per call and roughly one call every three frames. The command
   buffer to the Mac also often filled up.

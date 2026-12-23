@@ -70,6 +70,18 @@ class SetupTests(unittest.TestCase):
             run("profile", "--renderer", "dxmt", fail="check dxmt")
         self.assertFalse([c for c in FakeGuest.last.calls if "steam.service" in c])
 
+    def test_smoothing_keeps_renderer(self):
+        with mock.patch.object(FakeGuest, "current", "dxmt\n"):
+            run("profile", "--smooth", "on")
+            self.assertTrue(position(FakeGuest.last.calls, "hd2_profile.py install --renderer dxmt --smooth on"))
+            run("profile", "--renderer", "dxmt")
+        self.assertFalse([c for c in FakeGuest.last.calls if "--smooth" in c])
+
+    def test_gptk_uploads_its_part(self):
+        self.assertIn("guest/nptunix/nptunix.so", setup.FILES)
+        run("profile", "--renderer", "gptk")
+        self.assertTrue(position(FakeGuest.last.calls, "hd2_profile.py install --renderer gptk"))
+
     def test_restore_leaves_dxmt(self):
         run("restore")
         self.assertTrue(position(FakeGuest.last.calls, "hd2_graphics.py apply vulkan"))

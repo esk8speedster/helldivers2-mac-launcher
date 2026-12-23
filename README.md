@@ -24,7 +24,7 @@ On that Mac, graphics quality and resolution made little difference after switch
 FEX `eac-2611.8` was not noticeably faster than `eac-2610.5`. Other Macs are untested.
 
 **[FINDINGS.md](FINDINGS.md) has the full results**: mission recordings, what limits the frame rate, and why Apple's GPTK turned out slower
-than DXMT here. It also covers later experiments that are not in the published app.
+than DXMT here.
 
 ## Requirements
 
@@ -48,6 +48,23 @@ than DXMT here. It also covers later experiments that are not in the published a
 
 > **Security warning for Allow DXMT:** while it is on, programs inside SteamOS can run code on your Mac with your user's rights.
 > Use FX only for software you trust. Without DXMT the game still runs, but more slowly.
+
+## Optional tools and experiments
+
+These are under **More...** and are off until you choose them.
+
+| Menu item | What it does | Status |
+|---|---|---|
+| **Record a mission** | Records what limits the frame rate until you press Control+C, then copies it. Nothing is sent anywhere | Works on the test Mac |
+| **Fight smoothing ON** | Keeps one of FEX's lookup tables at full size, for this game only | **Experimental.** Fewer stutters in our three test missions, not proven |
+| **GPTK graphics** | Draws the game with Apple's D3DMetal instead of DXMT | **Experimental, not recommended.** Reached the ship at about 35 fps, against 54–58 with DXMT. Missions are untested |
+
+- **Account risk:** neither experiment has been tested with Easy Anti-Cheat beyond our own play.
+- **To go back:** choose **Fight smoothing OFF** or **Faster graphics (DXMT)**.
+- **GPTK needs** Rosetta, your own `D3DMetal.framework` from Apple's Game Porting Toolkit, and **Allow GPTK** in FX. While that is on, programs
+  inside SteamOS can send graphics commands to a process running as your Mac user. [How to turn it on](FINDINGS.md#turning-gptk-on-in-fx).
+
+**Updating from an earlier version:** replace the app, open it, and select **Prepare**. Your graphics choice is kept.
 
 ## If something goes wrong
 
@@ -78,6 +95,9 @@ The app and its changes were written with the help of an AI assistant and tested
 - [StonkGuy/FEX](https://github.com/StonkGuy/FEX): the FEX patches that let Easy Anti-Cheat start (MIT)
 - [fxgl/steamac](https://github.com/fxgl/steamac): FX Steam Launcher
 - [LSJOP/helldivers2-fx-launcher](https://github.com/LSJOP/helldivers2-fx-launcher): measurements that identified DXMT as the faster path
+- [Neptune](https://github.com/osy/virtio-win-mesa), by Turing Software (UTM): the graphics client behind FX's GPTK option (MIT)
 - [FEX-Emu](https://github.com/FEX-Emu/FEX), [DXMT](https://github.com/3Shain/dxmt) and [Proton](https://github.com/ValveSoftware/Proton)
 
-Licensed under [Apache-2.0](LICENSE). FX, Proton, DXMT, FEX and the game are not included and keep their own licences.
+Licensed under [Apache-2.0](LICENSE). FX, Proton, DXMT, FEX, Apple's D3DMetal and the game are not included and keep their own licences.
+The app includes builds of Neptune, the GPTK client that FX uses, under the
+[MIT licence](<HD2 Launcher.app/Contents/Resources/fix/licenses/Neptune-MIT.txt>).

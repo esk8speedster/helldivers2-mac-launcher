@@ -10,7 +10,9 @@ import paramiko
 from fx_guest import Guest, ROOT
 
 FILES = ("guest/build-fex.sh", "guest/install_fex.py", "guest/dependencies.sh",
-         "guest/hd2_profile.py", "guest/hd2_graphics.py", "guest/hd2-launcher.sh", "versions.json")
+         "guest/hd2_profile.py", "guest/hd2_graphics.py", "guest/hd2-launcher.sh",
+         "guest/nptunix/nptunix.so", "guest/nptunix/d3d11.dll", "guest/nptunix/dxgi.dll", "guest/nptunix/d3d12.dll",
+         "versions.json")
 
 # Games run in their own systemd scopes, so stopping Steam alone can leave them (and FEXServer) running.
 STOP_GAMES = "systemctl --user stop 'app-steam-app*.scope' >/dev/null 2>&1 || true"
@@ -35,8 +37,9 @@ def main():
     parser.add_argument("action", nargs="?", default="install", choices=("install", "restore", "status", "profile"))
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--build", choices=tuple(builds), default="confirmed")
-    parser.add_argument("--renderer", choices=("dxmt", "vulkan"),
-                        help="dxmt: Direct3D 11 on FX's DXMT; vulkan: the game's default Direct3D 12 (default: keep current)")
+    parser.add_argument("--renderer", choices=("dxmt", "gptk", "vulkan"),
+                        help="dxmt: Direct3D 11 on FX's DXMT; gptk: Direct3D 11 on Apple's D3DMetal, experimental; vulkan: the game's default Direct3D 12 (default: keep current)")
+    parser.add_argument("--smooth", choices=("on", "off"), help="fight smoothing, experimental (default: keep current)")
     args = parser.parse_args()
     if args.jobs < 1 or args.jobs > 32:
         parser.error("--jobs must be between 1 and 32")
@@ -45,7 +48,7 @@ def main():
         remote = home + "/.local/share/helldivers2-mac-eac-fix"
         graphics = remote + "/guest/hd2_graphics.py"
         print(f"FX connected. Action: {args.action}", flush=True)
-        guest.run(["mkdir", "-p", remote + "/guest"])
+        guest.run(["mkdir", "-p", remote + "/guest/nptunix"])
         for rel in FILES:
             guest.upload(ROOT / rel, remote + "/" + rel)
         if args.action == "status":
@@ -73,13 +76,14 @@ def main():
                 guest.run(["python3", remote + "/guest/install_fex.py", "install"])
             guest.run(["python3", graphics, "apply", renderer])
             guest.run(["python3", remote + "/guest/hd2_profile.py",
-                       "restore" if args.action == "restore" else "install", "--renderer", renderer])
+                       "restore" if args.action == "restore" else "install", "--renderer", renderer]
+                      + (["--smooth", args.smooth] if args.smooth else []))
             if args.action == "restore":
                 guest.run(["python3", remote + "/guest/install_fex.py", "restore"])
         finally:
             guest.run(["systemctl", "--user", "start", "steam.service"], check=False)
     if args.action in ("install", "profile"):
-        path = "DXMT (DirectX 11)" if renderer == "dxmt" else "Vulkan (DirectX 12)"
+        path = {"dxmt": "DXMT (DirectX 11)", "gptk": "GPTK (DirectX 11, experimental)"}.get(renderer, "Vulkan (DirectX 12)")
         print(f"\nSUCCESS: the HD2 anti-cheat fix is installed. Graphics: {path}. Leave Steam Launch Options empty.")
 
 

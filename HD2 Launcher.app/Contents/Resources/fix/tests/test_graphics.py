@@ -116,6 +116,70 @@ class GraphicsTests(unittest.TestCase):
         self.assertEqual(self.run_tool("current").strip(), "vulkan")
         self.assertEqual(sorted(self.config.read_text().split()), sorted(CONFIG.split()))   # FX's helper moves the entry
 
+    def neptune(self):
+        for dll in ("d3d11", "dxgi", "d3d12", "nptunix"):
+            self.put(self.fx / f"neptune-payload/x86_64-windows/{dll}.dll", pe() + b" neptune " + dll.encode())
+        for dll in ("d3d12", "d3d12core"):
+            self.put(self.proton / f"files/lib/wine/vkd3d-proton/x86_64-windows/{dll}.dll", b"stock " + dll.encode())
+        self.cmdline("console=hvc0 steamac.gfx=dxmt steamac.gptk=1")
+        self.gptk = self.steam / "compatibilitytools.d/steamac-gptk-hd2/tool"
+
+    def test_gptk_and_back(self):
+        self.neptune()
+        before = self.stock()
+        self.run_tool("apply", "dxmt")
+        self.assertIn(": built", self.run_tool("apply", "gptk"))
+        self.assertEqual(self.run_tool("current").strip(), "gptk")
+        wine = self.gptk / "files/lib/wine"
+        for name in ("dxvk/x86_64-windows/d3d11", "dxvk/x86_64-windows/dxgi", "vkd3d-proton/x86_64-windows/d3d12", "x86_64-windows/nptunix"):
+            own = ROOT / "guest/nptunix" / (Path(name).name + ".dll")
+            self.assertEqual((wine / (name + ".dll")).read_bytes(), own.read_bytes()) if own.is_file() \
+                else self.assertIn(b"neptune", (wine / (name + ".dll")).read_bytes())
+            self.assertFalse((wine / (name + ".dll")).is_symlink())
+        self.assertEqual((wine / "x86_64-unix/nptunix.so").read_bytes(), (ROOT / "guest/nptunix/nptunix.so").read_bytes())
+        for name in ("vkd3d-proton/x86_64-windows/d3d12core.dll", "x86_64-windows/ntdll.dll", "x86_64-unix/ntdll.so"):
+            self.assertTrue((wine / name).is_file())
+        self.assertIn('"/run %verb%"', (self.gptk / "toolmanifest.vdf").read_text())
+        self.assertEqual(self.stock(), before)
+        self.assertIn("already up to date", self.run_tool("apply", "gptk"))
+        self.put(self.proton / "version", b"2 experimental\n")
+        self.assertIn(": built", self.run_tool("apply", "gptk"))
+        self.run_tool("apply", "dxmt")
+        self.assertEqual(self.run_tool("current").strip(), "dxmt")
+        self.run_tool("apply", "gptk")
+        self.run_tool("apply", "vulkan")
+        self.assertEqual(sorted(self.config.read_text().split()), sorted(CONFIG.split()))
+        self.assertEqual([p.name for p in self.gptk.parents[1].iterdir() if p.name.startswith(".")], [])
+
+    def test_gptk_run_script(self):
+        self.neptune()
+        self.put(self.proton / "proton", b'#!/bin/sh\n# Proton(os.path.dirname(sys.argv[0]))\nCURRENT_PREFIX_VERSION="11.0-100"\n'
+                 b'echo "$0 $* [$WINEDLLOVERRIDES]"\n')
+        self.run_tool("apply", "gptk")
+        data = self.dir / "compat"
+        self.put(data / "version", b"11.0-100\n")
+        entry = data / "pfx/drive_c/windows/system32/nptunix.dll"
+        entry.parent.mkdir(parents=True)
+        env = {**os.environ, "STEAM_COMPAT_DATA_PATH": str(data), "KERNEL_CMDLINE": str(self.dir / "cmdline")}
+
+        def launch():
+            return subprocess.run([str(self.gptk / "run"), "run", "game.exe"], capture_output=True, text=True, env=env).stdout.strip()
+        self.cmdline("console=hvc0 steamac.gptk=0")
+        self.assertEqual(launch(), f"{self.proton.resolve()}/proton run game.exe []")
+        self.assertFalse(entry.exists())
+        self.cmdline("console=hvc0 steamac.gptk=1")
+        self.assertEqual(launch(), f"{self.gptk}/proton run game.exe [d3d11,dxgi,d3d12=n;d3d10core=;nptunix=b]")
+        self.assertIn(b"neptune", entry.read_bytes())
+
+    def test_gptk_refused(self):
+        self.neptune()
+        self.put(self.fx / "neptune-payload/x86_64-windows/nptunix.dll", b"damaged" * 20)
+        self.assertIn("Unexpected file type", self.run_tool("apply", "gptk", ok=False))
+        self.cmdline("console=hvc0 steamac.gfx=dxmt")
+        self.assertIn("Allow GPTK", self.run_tool("apply", "gptk", ok=False))
+        self.assertEqual(self.config.read_text(), CONFIG)
+        self.assertFalse(self.gptk.exists())
+
     def test_run_script_puts_winemetal_in_the_prefix(self):
         self.run_tool("apply", "dxmt")
         data = self.dir / "compat"
