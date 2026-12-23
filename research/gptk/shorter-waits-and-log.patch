@@ -1,0 +1,59 @@
+diff --git a/src/virtio/neptune/npt_common.h b/src/virtio/neptune/npt_common.h
+index cca14b6..fe2cce0 100644
+--- a/src/virtio/neptune/npt_common.h
++++ b/src/virtio/neptune/npt_common.h
+@@ -87,8 +87,23 @@ static inline unsigned util_last_bit(unsigned v) {
+ static inline void npt_relax_sleep_us(unsigned us) {
+    static NPT_TLS HANDLE npt_relax_timer;
+    static NPT_TLS bool npt_relax_timer_failed;
+-   if (us < 1000u)
++   if (us < 1000u) {
++#ifdef __WINE__
++      /* HD2 Launcher: Wine sleeps with microsecond precision here, without
++       * a wineserver round trip, so a short wait can really be short. */
++      static LONG (WINAPI *npt_delay)(BOOLEAN, const LARGE_INTEGER *);
++      if (!npt_delay)
++         npt_delay = (LONG (WINAPI *)(BOOLEAN, const LARGE_INTEGER *))(void *)
++            GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtDelayExecution");
++      if (npt_delay) {
++         LARGE_INTEGER delay;
++         delay.QuadPart = -(LONGLONG)us * 10; /* relative, 100ns units */
++         npt_delay(FALSE, &delay);
++         return;
++      }
++#endif
+       us = 1000u;
++   }
+    if (!npt_relax_timer && !npt_relax_timer_failed) {
+       npt_relax_timer =
+          CreateWaitableTimerExW(NULL, NULL,
+diff --git a/src/virtio/neptune/npt_common_wine.c b/src/virtio/neptune/npt_common_wine.c
+index 4a51090..7fc6652 100644
+--- a/src/virtio/neptune/npt_common_wine.c
++++ b/src/virtio/neptune/npt_common_wine.c
+@@ -29,6 +29,25 @@ void npt_log_impl(const char *fmt, ...)
+    OutputDebugStringA(buf);
+    DWORD written;
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), buf, len, &written, NULL);
++
++   /* HD2 Launcher: the game's stderr is not kept, so also write to a file. */
++   char path[MAX_PATH];
++   DWORD size = GetEnvironmentVariableA("NPT_LOG_FILE", path, sizeof(path));
++   if (size && size < sizeof(path)) {
++      HANDLE file = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
++                                NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
++      if (file != INVALID_HANDLE_VALUE) {
++         if (buf[len - 1] != '\n' && (size_t)len < sizeof(buf) - 1)
++            buf[len++] = '\n';
++         char line[1100];
++         /* d3d11.dll and dxgi.dll each hold their own copy of this code. */
++         int n = snprintf(line, sizeof(line), "%lu:%p %.*s", (unsigned long)GetCurrentProcessId(),
++                          (void *)npt_log_impl, len, buf);
++         if (n > 0)
++            WriteFile(file, line, n, &written, NULL);
++         CloseHandle(file);
++      }
++   }
+ }
+ 
+ /* Shared idempotent unixlib bridge init for both Wine backends. */

@@ -23,6 +23,9 @@ Confirmed on **one Mac only**: 16-inch MacBook Pro, M1 Max, 32 GB, macOS 27.4, F
 On that Mac, graphics quality and resolution made little difference after switching to DXMT, which suggests a processor limit.
 FEX `eac-2611.8` was not noticeably faster than `eac-2610.5`. Other Macs are untested.
 
+**[FINDINGS.md](FINDINGS.md) has the full results**: mission recordings, what limits the frame rate, and why Apple's GPTK turned out slower
+than DXMT here. It also covers later experiments that are not in the published app.
+
 ## Requirements
 
 - An Apple silicon Mac with macOS 15.5 or later, and about 150 GB of free storage
