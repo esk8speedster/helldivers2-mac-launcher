@@ -1,4 +1,4 @@
-HD2 Launcher 1.7. Based on https://github.com/stmSi/helldivers2-mac-eac-fix, commit f33fa7130454cf8361e84c3d5d545784510673fd
+HD2 Launcher 1.9.1. Based on https://github.com/stmSi/helldivers2-mac-eac-fix, commit f33fa7130454cf8361e84c3d5d545784510673fd
 (Apache-2.0). FEX is built from https://github.com/StonkGuy/FEX (MIT).
 
 Changes made for HD2 Launcher:
@@ -14,5 +14,7 @@ Changes made for HD2 Launcher:
   over Proton Experimental. nptunix.so is the x86-64 build of a part FX ships for ARM64 only (licenses/Neptune-MIT.txt).
   d3d11.dll, dxgi.dll and d3d12.dll there are FX's source plus nptunix/hd2-launcher.patch: waits under 1 ms are really that
   short, and a timing report goes to C:\hd2-gptk.log in the game's prefix. scripts/record.py adds it to the recording.
+- guest/sample.py: also shows which threads raise the float and signal counters.
+- scripts/ready.py, tests/test_ready.py: a check on the ship, from the same counters, of whether to drop in or restart the game.
 - scripts/collect_logs.py, scripts/record.py, guest/sample.py, tests/test_setup.py, tests/test_graphics.py, tests/test_record.py: added.
 The documents in docs/ describe the original project and its tested versions.

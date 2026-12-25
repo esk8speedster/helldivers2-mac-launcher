@@ -19,7 +19,9 @@ What we tried, what we measured and what did not work, so that others do not hav
 | Is Apple's GPTK faster? | **No.** It started the game and reached the ship, but at about 35–36 fps against 54–58 |
 | What limits heavy fights? | Usually the game's **main thread**, not the graphics chip |
 | Most useful tweak | A fixed-size FEX lookup table (`FEX_DYNAMICL1CACHE=0`): probably fewer stutters |
-| Still unexplained | Occasional drops to 10–15 fps |
+| Game starts at about 15 fps? | **Quit only the game, leave FX open, and start it again** |
+| Do other players slow it down? | Not in our four-player test |
+| Still unexplained | What puts a launch into the slow, 10–15 fps state |
 
 ## Graphics paths
 
@@ -47,6 +49,18 @@ What we tried, what we measured and what did not work, so that others do not hav
 | Easy, third | On | 45 | 23 | 169, of which 138 in one minute |
 | Super Helldive, after 80 minutes or more in FX | On | 20 | 11 | not compared |
 | Super Helldive, full mission after restarting FX | On | about 36 (26–45) | 20 | not compared |
+
+Later missions, all with smoothing on:
+
+| Mission | Average fps | Slowest 30 s | Typical stutters per 30 s |
+|---|---|---|---|
+| Super Helldive Eradicate, solo | 32 | 21 | 88 |
+| Joined by three players through an SOS beacon, once under way | 30 | 27 | 96 |
+| About 33 minutes | 37 | 24 | 1 |
+| About 15 minutes | 40 | 32 | 1 |
+| About 23 minutes | 35 | 25 | 7 |
+
+In the last two, the VM used about 66% of its eight processors and the graphics chip was at 65–71%.
 
 During the full Super Helldive the graphics chip was at about 58% and the VM used about 550% of 800%. The game's main thread was at about
 79% on average, and 84–90% at its busiest. The chip was waiting for that one thread, so lower graphics settings cannot fix it.
@@ -118,14 +132,34 @@ Caching the `QueryVideoMemoryInfo` answer is the obvious next experiment. We sto
 
 | What we saw | What we know |
 |---|---|
+| **Game launched at about 15 fps** | We quit only the game, left FX running and started it again. The next launch was healthy, and a 33-minute mission averaged 37 fps. Recorded once |
+| About 29 fps alone, then 11–17 fps after one player joined | That launch already looked unhealthy on the ship. A later mission with four players averaged 30 fps |
 | Ship stuck at 13 fps, VM processor use about 650% | Cleared by a restart. Cause unknown |
 | Super Helldive at 20 fps after a long FX session | About 36 fps in the next mission after restarting FX |
 | **10 fps in a mission, main thread at 98%** | Happened less than 20 minutes after an FX restart, so long uptime is not the only cause. About 15 fps was still reported after another restart. **Unsolved** |
 
-In the slow periods FEX's float fallback counter was several times higher per frame than normal. We read this as many more Windows system calls per
-frame, but do not know whether it is a cause or a symptom.
+**What we would do:** wait about two minutes on the ship and check the frame rate. If it is slow, quit only Helldivers 2 and start it again.
+Restart FX only if that does not help.
 
-**What we would do:** restart FX before a long or difficult mission, and check the ship's frame rate before dropping in.
+### FEX's float counter as a warning sign
+
+This counter (`float` in the recorder) shows how often per second FEX calculates an old 80-bit Intel number format in software.
+
+| On the ship, smoothing on | `float` per second |
+|---|---|
+| Before good missions | about 3,000–55,000 |
+| Launches that ran at about 11–17 fps | about 110,000–250,000 |
+
+- **It works only on the ship.** During fights it can pass 200,000 while the game still runs at 30–40 fps.
+- **It looks like a symptom, not the cause.** In a healthy session the work was spread over many threads. FEX's signal handling, which rises and falls
+  with it, took about 0.8% of the main thread's time. We have not yet recorded the threads during a slow launch.
+- We did not try FEX's reduced x87 precision, which would lower the count. It is known to break some games and is untested with this anti-cheat.
+- **More... > Check the ship** reads this counter for you. Its limits come from this one Mac.
+
+## Crashes and monitor size
+
+The game closed by itself twice on one evening, once while dropping in and once in a mission. A report made just after showed the monitor at **5120 x 1440**. After
+setting it to **2560 x 1440** in macOS, we saw no crash in the missions recorded since. This is a likely cause, not a proven one.
 
 ## Other notes
 
@@ -143,6 +177,7 @@ frame, but do not know whether it is a cause or a symptom.
 - Caching `QueryVideoMemoryInfo` in Neptune
 - Direct3D 12 through GPTK
 - Checking for heat throttling during the 10–15 fps drops (`pmset -g therm`)
+- Recording which threads are busy during a slow launch
 - Any Mac other than this M1 Max
 
 Corrections and results from other Macs are welcome: please open an issue.

@@ -20,6 +20,8 @@ Confirmed on **one Mac only**: 16-inch MacBook Pro, M1 Max, 32 GB, macOS 27.4, F
 | **DirectX 11 over DXMT** | Ship | about 50 |
 | **DirectX 11 over DXMT**, High | Training and online mission | about 40–45, lows of 24–25 |
 
+Later recordings at 1080p Low with DXMT averaged about 60 fps on the ship and **30–40 fps in missions**, including Super Helldive and a full squad of four.
+
 On that Mac, graphics quality and resolution made little difference after switching to DXMT, which suggests a processor limit.
 FEX `eac-2611.8` was not noticeably faster than `eac-2610.5`. Other Macs are untested.
 
@@ -46,6 +48,9 @@ than DXMT here.
 5. Start Helldivers 2 from Steam inside FX. Leave Steam's Launch Options empty and set **Anti-aliasing** to **Off**
    (it causes a grid pattern with DXMT).
 
+> **If the game starts at about 15 fps:** quit **only Helldivers 2**, leave **FX Steam Launcher open**, and start the game again from Steam.
+> On the test Mac the ship normally runs at about 60 fps, so check it before you drop in. **More... > Check the ship** does this for you.
+
 > **Security warning for Allow DXMT:** while it is on, programs inside SteamOS can run code on your Mac with your user's rights.
 > Use FX only for software you trust. Without DXMT the game still runs, but more slowly.
 
@@ -56,6 +61,7 @@ These are under **More...** and are off until you choose them.
 | Menu item | What it does | Status |
 |---|---|---|
 | **Record a mission** | Records what limits the frame rate until you press Control+C, then copies it. Nothing is sent anywhere | Works on the test Mac |
+| **Check the ship** | Checks on your ship whether this launch looks healthy, then says "Ready to drop" or "Restart the game" | New. An estimate from one Mac's recordings; matched them when replayed |
 | **Fight smoothing ON** | Keeps one of FEX's lookup tables at full size, for this game only | **Experimental.** Fewer stutters in our three test missions, not proven |
 | **GPTK graphics** | Draws the game with Apple's D3DMetal instead of DXMT | **Experimental, not recommended.** Reached the ship at about 35 fps, against 54–58 with DXMT. Missions are untested |
 
@@ -71,6 +77,8 @@ These are under **More...** and are off until you choose them.
 | Problem | What to do |
 |---|---|
 | Error 210, or the game stops starting after a Steam update | **More... > Repair after a Steam update** |
+| The game starts at about 15 fps | Quit only the game, not FX, and start it again. Restart FX only if that does not help |
+| Crashes when dropping in or during missions, on a very wide monitor | Set the monitor to 2560 x 1440 in macOS. This seemed to stop them on the test Mac |
 | DXMT freezes or crashes | **More... > Standard graphics (DirectX 12)**, then turn Allow DXMT off |
 | The newer FEX causes problems | **More... > Earlier translation (first FEX)** |
 | Crash when changing the resolution in the game | Stay at 1080p; 1440p was not made to work on the test Mac |

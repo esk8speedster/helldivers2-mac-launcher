@@ -57,6 +57,8 @@ class SampleTests(unittest.TestCase):
             for tid in range(int(pid), int(pid) + count):
                 (self.root / pid / "task" / str(tid)).mkdir(parents=True)
                 self.cpu(pid, tid, 0)
+                (self.root / pid / "task" / str(tid) / "comm").write_text("a b\n")
+                (self.root / pid / "task" / str(tid) / "status").write_text(f"Name:\tx\nNSpid:\t{tid}\t{tid + 100}\n")
             (self.root / pid / "comm").write_text("helldivers2.exe\n")
             (self.root / pid / "status").write_text(f"Name:\tx\nNSpid:\t{pid}\t7\n")
         (self.root / "meminfo").write_text("MemAvailable: 2097152 kB\nSwapTotal: 4096 kB\nSwapFree: 2048 kB\n")
@@ -85,6 +87,13 @@ class SampleTests(unittest.TestCase):
         line = self.run_sample(change)
         for part in ("cpu=100 ", "top=a_(b)_c:100", "jit=100ms", "sigbus=10 ", "smc=5 ", "miss=100 ", "jits=4 ", "vm-avail=2048", "vm-swap=2"):
             self.assertIn(part, line)
+
+    def test_counters_by_thread(self):
+        path = self.root / "fex-7-stats"
+        path.write_bytes(stats([(120, (0,) * 9), (121, (0,) * 9)]))
+        after = stats([(120, (0, sample.CLOCK, 0, 0, 5000, 0, 0, 0, 0)), (121, (0, 0, 0, 0, 200, 0, 0, 0, 0)), (999, (0, 0, 0, 0, 10, 0, 0, 0, 0))])
+        line = self.run_sample(lambda: path.write_bytes(after))
+        self.assertIn("float-by=main:500,a_b:20,ended:1 signal-by=main:100 ", line)
 
     def test_missing_or_unknown_statistics(self):
         self.assertIn("fex=none", self.run_sample())

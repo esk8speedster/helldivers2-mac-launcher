@@ -42,6 +42,19 @@ def threads(pid):
     return result
 
 
+def labels(pid):
+    """Thread names keyed by the ID the game itself sees, which is what FEX's statistics use."""
+    result = {}
+    for task in (PROC / pid / "task").iterdir():
+        try:
+            ids = [line.split()[-1] for line in (task / "status").read_text().splitlines() if line.startswith("NSpid")]
+            name = "main" if task.name == pid else (task / "comm").read_text().strip().replace(" ", "_")
+            result[int((ids or [task.name])[0])] = name
+        except (OSError, ValueError):
+            pass
+    return result
+
+
 def counters(pid):
     """Totals per thread, keyed by thread ID; None without a readable statistics file."""
     try:
@@ -84,13 +97,18 @@ def main():
     if fex is None or fex_after is None:
         line += " fex=none"
     else:
-        total = dict.fromkeys(FIELDS, 0)
+        total, share, names = dict.fromkeys(FIELDS, 0), {"float": [], "signal": []}, labels(pid)
         for tid, values in fex_after.items():
             # A thread that began during the sample has no earlier values; a reused ID can go backwards.
             for key, new, old in zip(FIELDS, values, fex.get(tid, (0,) * len(FIELDS))):
                 total[key] += max(0, new - old)
+                if key in share and new > old:
+                    share[key].append((new - old, names.get(tid, "ended")))
         for key in FIELDS:
             line += f" {key}={total[key] * 1000 / CLOCK / spent:.0f}ms" if key in TIMES else f" {key}={total[key] / spent:.0f}"
+        for key, rows in share.items():
+            scale = 1000 / CLOCK if key in TIMES else 1
+            line += f" {key}-by=" + (",".join(f"{name}:{n * scale / spent:.0f}" for n, name in sorted(rows)[:-4:-1]) or "none")
     print(line, memory())
 
 

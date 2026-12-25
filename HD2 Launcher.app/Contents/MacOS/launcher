@@ -152,7 +152,7 @@ Continue once Terminal shows SUCCESS." "Quit" "Continue"
 more_menu() {
   osascript <<'APPLESCRIPT'
 activate
-set c to choose from list {"Report a Problem (copies fault codes)", "Faster graphics (DXMT)", "GPTK graphics (experimental)", "Standard graphics (DirectX 12)", "Faster translation (newer FEX)", "Earlier translation (first FEX)", "Record a mission (finds slowdowns)", "Fight smoothing ON (experimental)", "Fight smoothing OFF", "Repair after a Steam update", "Undo the fix"} with title "HD2 Launcher" with prompt "Leave FX open when reporting a problem."
+set c to choose from list {"Report a Problem (copies fault codes)", "Check the ship (ready to drop?)", "Faster graphics (DXMT)", "GPTK graphics (experimental)", "Standard graphics (DirectX 12)", "Faster translation (newer FEX)", "Earlier translation (first FEX)", "Record a mission (finds slowdowns)", "Fight smoothing ON (experimental)", "Fight smoothing OFF", "Repair after a Steam update", "Undo the fix"} with title "HD2 Launcher" with prompt "Leave FX open when reporting a problem."
 if c is false then return "Back"
 return item 1 of c
 APPLESCRIPT
@@ -168,6 +168,9 @@ more() {
     Standard*) set_graphics vulkan ;;
     "Faster translation"*) install_fix newer ;;
     Earlier*) install_fix confirmed ;;
+    Check*)
+      [ "$(need_fx_open)" = "Cancel Step" ] && return
+      in_terminal ready "cd '$FIX' && .venv/bin/python scripts/ready.py" ;;
     Record*)
       [ "$(need_fx_open)" = "Cancel Step" ] && return
       in_terminal record "cd '$FIX' && .venv/bin/python scripts/record.py" ;;
